@@ -1,7 +1,7 @@
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { App } from '@renderer/App';
-import './styles/tokens.css';
+import './styles/tokens.kit.css';
 import './styles/app.css';
 
 createRoot(document.getElementById('root')!).render(
