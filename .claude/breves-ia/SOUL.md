@@ -40,3 +40,4 @@ https://sakana.ai/fugu/
 
 - [2026-06-24] Ne jamais construire une brève autour d'une correction ou d'un démenti (« c'était ça, pas ça », « contrairement à ce qu'on a pu lire », « pas de X mais Y ») : énoncer directement les faits vrais suffit. Le récap des corrections de l'interface couvre le besoin de traçabilité. Vaut aussi bien pour une erreur de l'énoncé d'origine de Pierre que pour une rumeur publique.
 - [2026-06-24] La brève s'adresse aux PM, jamais à Pierre : pas de « ton intuition », « ton angle ». Les aparté perso de Pierre se formulent en neutre (« on peut y voir », « le détail qui interpelle »).
+- (2026-07-07) Resserrer chaque brève à 3-4 phrases maximum : un fait clé par phrase, l'aparté glissé en une seule incise entre parenthèses, sans dérouler tous les détails disponibles dans les faits fournis.
