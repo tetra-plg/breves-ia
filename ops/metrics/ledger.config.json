@@ -1,0 +1,8 @@
+{
+  "client_id": "breves-ia",
+  "pipeline_id": "breves-verify",
+  "substrate": "claude_code_subscription",
+  "provider": "anthropic",
+  "pricing_ref": "anthropic-2026-07",
+  "git": "commit"
+}

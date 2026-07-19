@@ -16,6 +16,12 @@ export interface SdkMessage {
   is_error?: boolean;
   result?: string;
   message?: { content?: unknown };
+  // Champs de télémétrie portés par le message `result` du SDK (forme identique à
+  // `claude -p --output-format json`). Non lus par le moteur ; sérialisés tels quels
+  // vers l'émetteur Brain Ledger (voir ledger.service).
+  total_cost_usd?: number;
+  modelUsage?: Record<string, unknown>;
+  usage?: Record<string, unknown>;
 }
 
 export interface QueryArg {
@@ -96,7 +102,7 @@ export async function runSkill({
   query,
   mcpServers,
   agents,
-}: RunSkillArgs): Promise<RunResult> {
+}: RunSkillArgs): Promise<RunResult & { claudeResult?: SdkMessage }> {
   const v = validateInputs(skill, inputs);
   if (!v.ok) return { ok: false, error: `inputs invalides: ${v.errors.join('; ')}` };
 
@@ -110,6 +116,8 @@ export async function runSkill({
   const q = query ?? (await loadSdkQuery());
   let finalText = '';
   let sdkOk = false;
+  // Message `result` brut (porte total_cost_usd/modelUsage) remonté pour l'émission ledger.
+  let resultMessage: SdkMessage | undefined;
   const options: Record<string, unknown> = {
     cwd: bbDir,
     permissionMode: 'bypassPermissions',
@@ -126,28 +134,29 @@ export async function runSkill({
       } else if (m.type === 'result') {
         finalText = m.result ?? '';
         sdkOk = m.subtype === 'success' && !m.is_error;
+        resultMessage = m;
       }
     }
   } catch (e) {
-    return { ok: false, error: (e as Error).message };
+    return { ok: false, error: (e as Error).message, claudeResult: resultMessage };
   }
-  if (!sdkOk) return { ok: false, error: finalText || 'échec du skill' };
+  if (!sdkOk) return { ok: false, error: finalText || 'échec du skill', claudeResult: resultMessage };
 
   let parsed: unknown;
   try {
     parsed = extractJsonBlock(finalText);
   } catch (e) {
     onEvent({ type: 'result-error', error: (e as Error).message });
-    return { ok: false, error: (e as Error).message };
+    return { ok: false, error: (e as Error).message, claudeResult: resultMessage };
   }
 
   const validate = VALIDATORS[skill];
   const out = validate(parsed);
   if (!out.ok) {
     onEvent({ type: 'result-error', error: out.errors.join('; ') });
-    return { ok: false, error: out.errors.join('; ') };
+    return { ok: false, error: out.errors.join('; '), claudeResult: resultMessage };
   }
-  return { ok: true, value: out.value };
+  return { ok: true, value: out.value, claudeResult: resultMessage };
 }
 
 export interface RunRawArgs {

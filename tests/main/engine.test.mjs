@@ -205,6 +205,80 @@ test("dispatch breves-draft : n'écrase pas un redacteur explicite", async () =>
   assert.equal(seen.inputs.redacteur, 'off');
 });
 
+// --- Ledger (emit au bord du SDK) ---
+
+const RESULT = { type: 'result', subtype: 'success', is_error: false, total_cost_usd: 0.1, modelUsage: {} };
+
+test('dispatch émet le ledger : verify compte output.topics, pipeline=skill, claudeResult remonté', async () => {
+  let seen = null;
+  const deps = {
+    repoDir: '/repo', bbDir: '/bb', readdir: () => [],
+    runSkill: async () => ({ ok: true, value: { topics: [{ key: 'a' }, { key: 'b' }, { key: 'c' }] }, claudeResult: RESULT }),
+    emitLedger: async (a) => { seen = a; return { emitted: true }; },
+  };
+  const r = await dispatch({ skill: 'breves-verify', inputs: { sujets: 'x' }, onEvent: () => {} }, deps);
+  assert.equal(r.ok, true);
+  assert.equal(seen.pipelineId, 'breves-verify');
+  assert.equal(seen.projectRoot, '/repo');
+  assert.deepEqual(seen.units, { breve: 3 });
+  assert.equal(seen.status, 'success');
+  assert.equal(seen.claudeResult, RESULT);
+});
+
+test('dispatch émet le ledger : draft compte inputs.topics', async () => {
+  let seen = null;
+  const deps = {
+    repoDir: '/repo', readdir: () => [],
+    runSkill: async () => ({ ok: true, value: { teamsText: 'x', corrections: [], sources: [], soulLessonProposee: null }, claudeResult: RESULT }),
+    emitLedger: async (a) => { seen = a; return { emitted: true }; },
+  };
+  await dispatch({ skill: 'breves-draft', inputs: { topics: [{ k: 1 }, { k: 2 }], redacteur: 'off' }, onEvent: () => {} }, deps);
+  assert.equal(seen.pipelineId, 'breves-draft');
+  assert.deepEqual(seen.units, { breve: 2 });
+});
+
+test('dispatch émet status failure sur échec du skill', async () => {
+  let seen = null;
+  const deps = {
+    repoDir: '/repo', readdir: () => [],
+    runSkill: async () => ({ ok: false, error: 'boom', claudeResult: RESULT }),
+    emitLedger: async (a) => { seen = a; return { emitted: false }; },
+  };
+  const r = await dispatch({ skill: 'breves-verify', inputs: { sujets: 'x' }, onEvent: () => {} }, deps);
+  assert.equal(r.ok, false);
+  assert.equal(seen.status, 'failure');
+  assert.deepEqual(seen.units, { breve: 0 });
+});
+
+test('dispatch ne renvoie pas claudeResult à l\'appelant (hygiène IPC)', async () => {
+  const deps = {
+    repoDir: '/repo', readdir: () => [],
+    runSkill: async () => ({ ok: true, value: { topics: [] }, claudeResult: RESULT }),
+    emitLedger: async () => ({ emitted: true }),
+  };
+  const r = await dispatch({ skill: 'breves-verify', inputs: { sujets: 'x' }, onEvent: () => {} }, deps);
+  assert.equal('claudeResult' in r, false);
+});
+
+test('dispatch ne casse pas si emitLedger absent (projet non branché)', async () => {
+  const deps = {
+    repoDir: '/repo', readdir: () => [],
+    runSkill: async () => ({ ok: true, value: { topics: [] } }),
+  };
+  const r = await dispatch({ skill: 'breves-verify', inputs: { sujets: 'x' }, onEvent: () => {} }, deps);
+  assert.equal(r.ok, true);
+});
+
+test('dispatch ne propage pas une erreur de emitLedger', async () => {
+  const deps = {
+    repoDir: '/repo', readdir: () => [],
+    runSkill: async () => ({ ok: true, value: { topics: [{ k: 1 }] }, claudeResult: RESULT }),
+    emitLedger: async () => { throw new Error('ledger cassé'); },
+  };
+  const r = await dispatch({ skill: 'breves-verify', inputs: { sujets: 'x' }, onEvent: () => {} }, deps);
+  assert.equal(r.ok, true);
+});
+
 // --- Commands ---
 
 function repoWithCommands() {

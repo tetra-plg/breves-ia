@@ -2,6 +2,7 @@ import { readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { runSkill as realRunSkill, runRaw as realRunRaw } from '@main/services/llm.service';
 import type { RunResult, RunRawResult, StreamEvent } from '@main/services/llm.service';
+import { emitLedger as realEmitLedger } from '@main/services/ledger.service';
 import { readSoul as realReadSoul } from '@main/io/soul.io';
 import type { SoulSummary } from '@main/io/soul.io';
 import { listEditions as realListEditions } from '@main/io/editions.io';
@@ -31,6 +32,9 @@ export interface EngineDeps {
   wikiMcp?: WikiMcp;
   runSkill: typeof realRunSkill;
   runRaw: typeof realRunRaw;
+  // Instrumentation Brain Ledger (optionnelle : no-op si absente ou si le projet
+  // n'a pas de config ledger). Câblée dans defaultDeps.
+  emitLedger?: typeof realEmitLedger;
   readSoul: (baseDir: string) => SoulSummary;
   listEditions: (bbDir: string) => EditionSummary[];
   readFile: (p: string) => string;
@@ -47,6 +51,7 @@ export function defaultDeps(env: NodeJS.ProcessEnv = process.env, userConfig: Us
     wikiMcp,
     runSkill: realRunSkill,
     runRaw: realRunRaw,
+    emitLedger: realEmitLedger,
     readSoul: realReadSoul,
     listEditions: realListEditions,
     readFile: (p) => readFileSync(p, 'utf8'),
@@ -133,6 +138,16 @@ export interface DispatchArgs {
   onEvent?: (ev: StreamEvent) => void;
 }
 
+// Dénominateur `breve` par pipeline : verify compte les sujets vérifiés (sortie),
+// draft et archive comptent les brèves reçues en entrée (`topics`).
+function breveCount(skill: string, inputs: Record<string, unknown>, r: RunResult): number {
+  if (skill === 'breves-verify') {
+    const topics = r.ok ? (r.value as { topics?: unknown[] } | null)?.topics : undefined;
+    return Array.isArray(topics) ? topics.length : 0;
+  }
+  return Array.isArray(inputs.topics) ? (inputs.topics as unknown[]).length : 0;
+}
+
 export async function dispatch({ skill, inputs, onEvent }: DispatchArgs, deps: EngineDeps): Promise<RunResult> {
   const { defs, byName } = loadAgents(deps);
   const finalInputs: Record<string, unknown> = { ...inputs };
@@ -144,7 +159,7 @@ export async function dispatch({ skill, inputs, onEvent }: DispatchArgs, deps: E
     const r = byName.redacteur;
     finalInputs.redacteur = r && r.enabled ? 'on' : 'off';
   }
-  return deps.runSkill({
+  const r = await deps.runSkill({
     skill,
     inputs: finalInputs,
     bbDir: deps.repoDir,
@@ -153,6 +168,23 @@ export async function dispatch({ skill, inputs, onEvent }: DispatchArgs, deps: E
     agents: Object.keys(defs).length ? defs : undefined,
     onEvent,
   });
+  // Émission Brain Ledger au bord du SDK (jamais bloquante). `/ingest` (runRaw)
+  // n'est pas instrumenté : il reste volontairement hors ledger.
+  if (deps.emitLedger) {
+    try {
+      await deps.emitLedger({
+        projectRoot: deps.repoDir,
+        pipelineId: skill,
+        units: { breve: breveCount(skill, finalInputs, r) },
+        status: r.ok ? 'success' : 'failure',
+        claudeResult: (r as { claudeResult?: unknown }).claudeResult,
+      });
+    } catch {
+      // le ledger ne casse jamais l'app
+    }
+  }
+  // On ne renvoie pas `claudeResult` au renderer (message result volumineux, interne).
+  return r.ok ? { ok: true, value: r.value } : { ok: false, error: r.error };
 }
 
 export interface Dashboard {

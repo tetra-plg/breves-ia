@@ -83,3 +83,43 @@ modèle des cartes de vérification, helpers de formatage, dispatch moteur.
   moteur n'émet pas de jalons intermédiaires, la carte se termine quand même via le
   résultat final (pas de fausse animation).
 - L'app est **locale, mono-utilisateur** : pas d'auth applicative, pas de serveur.
+
+## Brain Ledger (capture)
+
+Les pipelines de brèves sont mesurées dans le **Brain Ledger** (dashboard d'observabilité,
+repo contrat `bb-observable-ledger`). Contexte : l'app appelle Claude via le **Claude Agent
+SDK en process** (`query()`), donc ni la route `hooks` (settings.json non chargé par le SDK)
+ni la route `run` (enveloppe `claude -p`) du contrat ne s'appliquent. Route retenue :
+**emit au bord du SDK**. Le message `result` du SDK (qui porte déjà `usage`/`modelUsage`/
+`total_cost_usd`, forme identique à `claude -p --output-format json`) est passé tel quel à
+l'émetteur partagé via `brain-ledger emit --from-claude-json -` ([ledger.service.ts](src/main/services/ledger.service.ts),
+appelé depuis [engine.ts](src/main/engine.ts) `dispatch`). **Aucun code de capture n'est
+développé ni copié dans le projet** : seul un branchement mince appelle le binaire du contrat.
+
+| Pipeline (`pipeline_id`) | Mesurée | Route | Comptage (`--units`) | kind |
+| --- | --- | --- | --- | --- |
+| `breves-verify` | oui | emit SDK | `output.topics.length` | `breve` |
+| `breves-draft` | oui | emit SDK | `inputs.topics.length` | `breve` |
+| `breves-archive` | oui | emit SDK | `inputs.topics.length` | `breve` |
+| `/ingest` (post-archive) | **non** | — | — | — |
+
+- **Substrat** : `claude_code_subscription` → `cost.type: normalized` (coût fictif recalculé
+  depuis la grille `ops/metrics/pricing/anthropic-2026-07.json`, jamais une facture réelle).
+- **Sous-agents capturés nativement** : `modelUsage` du message `result` agrège déjà
+  `enqueteur`/`sceptique`/`redacteur`. Modèles attendus : `claude-opus-4-8[1m]`
+  (orchestrateur, défaut machine) et `claude-sonnet-5` (sous-agents).
+- **Coût recalculé, pas facturé** : l'émetteur recalcule depuis la grille ; le
+  `total_cost_usd` du SDK ne sert qu'à l'étalonnage.
+- **Limite assumée — WebSearch** : `enqueteur`/`sceptique` font du WebSearch (facturé
+  $10/1000 requêtes), **non couvert** par la grille de tokens. `breves-verify` porte donc un
+  résidu de coût ; `breves-draft` et `breves-archive` (sans WebSearch) sont exacts à l'étalonnage.
+- **Limite assumée — statut** : `success`/`failure` selon le résultat du skill (pas de
+  `partial`). Un échec émet quand même un événement (coût réel du run raté), `--error-type
+  skill_failure` sans message (zéro contenu client dans le ledger).
+- **Limite assumée — `/ingest` hors ledger** : l'ingestion wiki (`runRaw`, cwd BoilingBrain)
+  n'est pas instrumentée (plomberie côté wiki, hors production de brèves).
+- **Robustesse** : l'emit est ancré sur `repoDir` (résolu via `BREVES_REPO_DIR`) ; si la
+  config `ops/metrics/ledger.config.json` n'y est pas trouvée, ou si le binaire `brain-ledger`
+  est absent, l'emit est un **no-op silencieux** — le ledger ne casse jamais l'app.
+- **Publication** : `git: commit` (commit local à chaque run, pas de push à chaque brève) ;
+  le dashboard ne voit le ledger qu'après un **push** vers la branche par défaut distante.
