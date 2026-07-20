@@ -118,8 +118,10 @@ développé ni copié dans le projet** : seul un branchement mince appelle le bi
   skill_failure` sans message (zéro contenu client dans le ledger).
 - **Limite assumée — `/ingest` hors ledger** : l'ingestion wiki (`runRaw`, cwd BoilingBrain)
   n'est pas instrumentée (plomberie côté wiki, hors production de brèves).
-- **Robustesse** : l'emit est ancré sur `repoDir` (résolu via `BREVES_REPO_DIR`) ; si la
-  config `ops/metrics/ledger.config.json` n'y est pas trouvée, ou si le binaire `brain-ledger`
-  est absent, l'emit est un **no-op silencieux** — le ledger ne casse jamais l'app.
+- **Robustesse** : l'emit est ancré sur `repoDir` (résolu via `BREVES_REPO_DIR`). Le binaire
+  `brain-ledger` est résolu par **chemin absolu** (`BREVES_LEDGER_BIN`, puis `~/bin` /
+  `~/.local/bin`, sinon PATH) pour fonctionner même lancé par le Finder (dont le PATH ne
+  contient pas `~/bin`). Si la config `ops/metrics/ledger.config.json` n'est pas trouvée, ou
+  le binaire introuvable, l'emit est un **no-op silencieux** — le ledger ne casse jamais l'app.
 - **Publication** : `git: commit` (commit local à chaque run, pas de push à chaque brève) ;
   le dashboard ne voit le ledger qu'après un **push** vers la branche par défaut distante.

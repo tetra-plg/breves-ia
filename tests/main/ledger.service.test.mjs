@@ -1,5 +1,7 @@
 import { test } from 'vitest';
 import assert from 'node:assert/strict';
+import os from 'node:os';
+import { join } from 'node:path';
 import { emitLedger } from '@main/services/ledger.service';
 
 // Faux enfant contrôlable (imite ChildProcess pour stdin/stderr/close).
@@ -45,7 +47,7 @@ test('emitLedger passe le JSON result à emit --from-claude-json et émet sur su
   let captured = null;
   const p = emitLedger({
     projectRoot: '/repo', pipelineId: 'breves-verify', units: { breve: 3 }, status: 'success',
-    claudeResult: RESULT,
+    claudeResult: RESULT, ledgerBin: 'brain-ledger',
     spawn: (cmd, args, opts) => { captured = { cmd, args, opts, child: makeFakeChild() }; return captured.child; },
     existsSync: () => true, log: () => {},
   });
@@ -108,6 +110,28 @@ test('emitLedger ne jette pas sur code de sortie non nul', async () => {
   const r = await p;
   assert.equal(r.emitted, false);
   assert.equal(r.reason, 'exit-1');
+});
+
+test('emitLedger résout ~/bin/brain-ledger par chemin absolu (app GUI sans PATH)', async () => {
+  const prev = process.env.BREVES_LEDGER_BIN;
+  delete process.env.BREVES_LEDGER_BIN;
+  try {
+    const bin = join(os.homedir(), 'bin', 'brain-ledger');
+    const config = join('/repo', 'ops', 'metrics', 'ledger.config.json');
+    let captured = null;
+    const p = emitLedger({
+      projectRoot: '/repo', pipelineId: 'breves-verify', units: { breve: 1 }, status: 'success',
+      claudeResult: RESULT,
+      spawn: (cmd) => { captured = { cmd, child: makeFakeChild() }; return captured.child; },
+      existsSync: (pth) => pth === config || pth === bin,
+      log: () => {},
+    });
+    captured.child._fire('close', 0);
+    await p;
+    assert.equal(captured.cmd, bin);
+  } finally {
+    if (prev !== undefined) process.env.BREVES_LEDGER_BIN = prev;
+  }
 });
 
 test('emitLedger ne jette pas si le process émet error (binaire absent)', async () => {

@@ -12,6 +12,7 @@
 
 import { spawn as realSpawn } from 'node:child_process';
 import { existsSync as realExistsSync } from 'node:fs';
+import { homedir } from 'node:os';
 import { join } from 'node:path';
 
 interface StdinLike {
@@ -50,6 +51,20 @@ export interface EmitLedgerResult {
 
 const CONFIG_REL = ['ops', 'metrics', 'ledger.config.json'];
 
+// L'app packagée lancée par le Finder n'hérite pas du PATH du shell de login
+// (~/bin est absent), donc un simple `brain-ledger` échouerait (spawn ENOENT).
+// On résout un chemin absolu : override env, puis emplacements usuels sous le
+// home, sinon on retombe sur le PATH (cas terminal/CLI, où il est présent).
+function resolveLedgerBin(existsSync: (p: string) => boolean): string {
+  const override = process.env.BREVES_LEDGER_BIN;
+  if (override) return override;
+  const home = homedir();
+  for (const cand of [join(home, 'bin', 'brain-ledger'), join(home, '.local', 'bin', 'brain-ledger')]) {
+    if (existsSync(cand)) return cand;
+  }
+  return 'brain-ledger';
+}
+
 // Convention figée de l'émetteur : un `--units kind=count` par dénominateur ;
 // au moins un élément est requis par le contrat 1.1.
 function unitArgs(units: Record<string, number>): string[] {
@@ -68,11 +83,12 @@ export async function emitLedger(args: EmitLedgerArgs): Promise<EmitLedgerResult
     status,
     claudeResult,
     gitMode = 'commit',
-    ledgerBin = process.env.BREVES_LEDGER_BIN || 'brain-ledger',
+    ledgerBin,
     spawn = realSpawn as unknown as SpawnLike,
     existsSync = realExistsSync,
     log = (m: string) => console.error(m),
   } = args;
+  const bin = ledgerBin ?? resolveLedgerBin(existsSync);
 
   // Diagnostic (BREVES_LEDGER_DEBUG=1) : trace la pipeline et les CLÉS de modelUsage.
   // Utile pour repérer une nouvelle variante d'id de modèle (une clé absente de la
@@ -107,7 +123,7 @@ export async function emitLedger(args: EmitLedgerArgs): Promise<EmitLedgerResult
   return await new Promise<EmitLedgerResult>((resolve) => {
     let child: ChildLike;
     try {
-      child = spawn(ledgerBin, cliArgs, { cwd: projectRoot });
+      child = spawn(bin, cliArgs, { cwd: projectRoot });
     } catch (e) {
       log(`[ledger] spawn impossible (${(e as Error).name}) — événement non émis`);
       resolve({ emitted: false, reason: 'spawn-failed' });
