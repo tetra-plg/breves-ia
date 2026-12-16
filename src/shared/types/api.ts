@@ -31,7 +31,7 @@ export interface Api {
   openExternal(url: string): Promise<void>;
   hideWindow(): Promise<void>;
   getSettings(): Promise<SettingsState>;
-  validatePath(path: string, kind: 'directory' | 'file'): Promise<boolean>;
+  validatePath(path: string, kind: 'directory' | 'file', optional?: boolean): Promise<boolean>;
   pickPath(kind: 'directory' | 'file'): Promise<string | null>;
   saveSettings(patch: SettingsPatch): Promise<SaveResult>;
   quitApp(): Promise<void>;

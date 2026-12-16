@@ -3,7 +3,7 @@ import type { EngineDeps } from '@main/engine';
 import { applyConfig } from '@main/engine';
 import type { SystemBridge } from '@main/ipc/system.handlers';
 import { readUserConfig, writeUserConfig, pathValid, type UserConfig } from '@main/io/config';
-import { resolveSetting } from '@main/io/env';
+import { expandHome, resolveSetting } from '@main/io/env';
 import type { SettingKey, SettingsState } from '@shared/types/api';
 
 const KINDS: Record<SettingKey, 'directory' | 'file'> = {
@@ -13,10 +13,17 @@ const KINDS: Record<SettingKey, 'directory' | 'file'> = {
   claudeConfigDir: 'directory',
 };
 
+const OPTIONAL: SettingKey[] = ['claudeConfigDir'];
+
+export function settingValid(key: SettingKey, value: string): boolean {
+  if (OPTIONAL.includes(key) && value === '') return true;
+  return pathValid(expandHome(value), KINDS[key]);
+}
+
 export function buildSettingsState(env: NodeJS.ProcessEnv, userConfig: UserConfig): SettingsState {
   const mk = (key: SettingKey): SettingsState[SettingKey] => {
     const { value, source } = resolveSetting(key, env, userConfig);
-    return { value, source, valid: pathValid(value, KINDS[key]) };
+    return { value, source, valid: settingValid(key, value) };
   };
   return { bbDir: mk('bbDir'), repoDir: mk('repoDir'), claudeBin: mk('claudeBin'), claudeConfigDir: mk('claudeConfigDir') };
 }
@@ -31,8 +38,13 @@ export function registerSettingsHandlers(
   ipc.handle(IPC.getSettings, () => buildSettingsState(env, readUserConfig(userDataDir)));
 
   ipc.handle(IPC.validatePath, (_e, payload: unknown) => {
-    const { path, kind } = (payload ?? {}) as { path?: string; kind?: 'directory' | 'file' };
-    return pathValid(path ?? '', kind === 'file' ? 'file' : 'directory');
+    const { path, kind, optional } = (payload ?? {}) as {
+      path?: string;
+      kind?: 'directory' | 'file';
+      optional?: boolean;
+    };
+    if (optional && path === '') return true;
+    return pathValid(expandHome(path ?? ''), kind === 'file' ? 'file' : 'directory');
   });
 
   ipc.handle(IPC.pickPath, (_e, kind: unknown) => sys.pickPath(kind === 'file' ? 'file' : 'directory'));
@@ -42,7 +54,7 @@ export function registerSettingsHandlers(
     for (const key of Object.keys(patch) as SettingKey[]) {
       if (!(key in KINDS)) continue;
       const v = patch[key];
-      if (v != null && !pathValid(v, KINDS[key])) {
+      if (v != null && !settingValid(key, v)) {
         return { ok: false, error: `Chemin invalide pour ${key} : ${v}` };
       }
     }
