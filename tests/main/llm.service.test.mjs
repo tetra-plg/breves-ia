@@ -62,12 +62,13 @@ function captureQuery(text = '```json\n{"topics":[]}\n```') {
   const seen = {};
   const query = (arg) => {
     seen.options = arg.options;
-    return (async function* () { yield result(text); })();
+    return fakeQuery([result(text)])();
   };
   return { seen, query };
 }
 
 const VERIFY = { skill: 'breves-verify', inputs: { sujets: 'x' }, bbDir: '/cwd', onEvent: () => {} };
+const RAW = { prompt: '/ingest', cwd: '/bb', onEvent: () => {} };
 
 test('runSkill insère mcpServers dans les options', async () => {
   const { seen, query } = captureQuery();
@@ -78,14 +79,14 @@ test('runSkill insère mcpServers dans les options', async () => {
 
 test('runRaw renvoie ok sur succès SDK sans exiger de JSON', async () => {
   const fq = () => (async function* () { yield { type: 'result', subtype: 'success', is_error: false, result: 'ingéré 3 sources' }; })();
-  const r = await runRaw({ prompt: '/ingest', cwd: '/bb', onEvent: () => {}, query: fq });
+  const r = await runRaw({ ...RAW, query: fq });
   assert.equal(r.ok, true);
   assert.equal(r.text, 'ingéré 3 sources');
 });
 
 test('runRaw remonte un échec SDK', async () => {
   const fq = () => (async function* () { yield { type: 'result', subtype: 'error', is_error: true, result: 'boom' }; })();
-  const r = await runRaw({ prompt: '/ingest', cwd: '/bb', onEvent: () => {}, query: fq });
+  const r = await runRaw({ ...RAW, query: fq });
   assert.equal(r.ok, false);
 });
 
@@ -95,17 +96,25 @@ test('runSkill insère agents dans les options', async () => {
   assert.deepEqual(seen.options.agents, { enqueteur: { description: 'd', prompt: 'p' } });
 });
 
-test('withLoginHint : inchangé sans dossier de config ou hors auth', () => {
-  assert.equal(withLoginHint('boom', '', '/b/claude'), 'boom');
+test('withLoginHint : inchangé sans dossier de config', () => {
+  assert.equal(withLoginHint('Not logged in', '', '/b/claude'), 'Not logged in');
+});
+
+test('withLoginHint : ajoute la ligne de connexion sur un motif d\'auth', () => {
+  for (const m of ['Not logged in · Please run /login', 'OAuth token expired', 'not authenticated']) {
+    assert.equal(
+      withLoginHint(m, '/d', '/b/claude'),
+      `${m}\nCompte Claude non connecté dans /d : lance \`CLAUDE_CONFIG_DIR=/d /b/claude auth login\``,
+    );
+  }
+});
+
+test('withLoginHint : inchangé sur une erreur non liée à l\'auth', () => {
   assert.equal(withLoginHint('JSON invalide', '/d', '/b/claude'), 'JSON invalide');
 });
 
-test('withLoginHint : ajoute la commande de connexion sur une erreur d\'auth', () => {
-  const m = 'Not logged in · Please run /login';
-  const out = withLoginHint(m, '/d', '/b/claude');
-  assert.ok(out.startsWith(m));
-  assert.ok(out.includes('CLAUDE_CONFIG_DIR=/d /b/claude auth login'));
-  assert.ok(withLoginHint('Invalid API key · 401', '/d', undefined).includes('CLAUDE_CONFIG_DIR=/d claude auth login'));
+test('withLoginHint : claudeBin absent → claude', () => {
+  assert.ok(withLoginHint('401', '/d', undefined).endsWith('`CLAUDE_CONFIG_DIR=/d claude auth login`'));
 });
 
 test('runSkill pose env quand claudeConfigDir rempli', async () => {
@@ -122,13 +131,13 @@ test('runSkill n\'a pas de clé env quand vide', async () => {
 
 test('runRaw pose env quand rempli', async () => {
   const { seen, query } = captureQuery('ok');
-  await runRaw({ prompt: '/ingest', cwd: '/bb', claudeConfigDir: '/d', query });
+  await runRaw({ ...RAW, claudeConfigDir: '/d', query });
   assert.equal(seen.options.env.CLAUDE_CONFIG_DIR, '/d');
 });
 
 test('runRaw sans env quand absent', async () => {
   const { seen, query } = captureQuery('ok');
-  await runRaw({ prompt: '/ingest', cwd: '/bb', query });
+  await runRaw({ ...RAW, query });
   assert.equal('env' in seen.options, false);
 });
 
@@ -143,7 +152,7 @@ test('runSkill ajoute l\'aide sur un result d\'auth en échec', async () => {
 
 test('runRaw ajoute l\'aide sur une exception d\'auth', async () => {
   const query = () => (async function* () { throw new Error('Not logged in'); })();
-  const r = await runRaw({ prompt: '/ingest', cwd: '/bb', claudeConfigDir: '/d', query });
+  const r = await runRaw({ ...RAW, claudeConfigDir: '/d', query });
   assert.equal(r.ok, false);
   assert.ok(r.text.includes('auth login'));
 });

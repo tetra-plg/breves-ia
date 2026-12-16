@@ -83,7 +83,7 @@ function textOf(message: SdkMessage): string {
   return typeof content === 'string' ? content : '';
 }
 
-const AUTH_ERROR = /not logged in|\/login|invalid api key|authentication|unauthori[sz]ed|\b401\b/i;
+const AUTH_ERROR = /not logged in|log in|login|authenticat|unauthorized|\b401\b|oauth/i;
 
 // Ajoute la commande de connexion au message quand l'échec ressemble à un défaut
 // d'authentification et qu'un dossier de config Claude est réglé.
@@ -93,8 +93,8 @@ export function withLoginHint(
   claudeBin: string | undefined,
 ): string {
   if (!claudeConfigDir || !AUTH_ERROR.test(error)) return error;
-  const cmd = `CLAUDE_CONFIG_DIR=${expandHome(claudeConfigDir)} ${claudeBin || 'claude'} auth login`;
-  return `${error}\nPour te connecter à ce compte, lance dans un terminal : ${cmd}`;
+  const dir = expandHome(claudeConfigDir);
+  return `${error}\nCompte Claude non connecté dans ${dir} : lance \`CLAUDE_CONFIG_DIR=${dir} ${claudeBin || 'claude'} auth login\``;
 }
 
 export interface RunSkillArgs {
