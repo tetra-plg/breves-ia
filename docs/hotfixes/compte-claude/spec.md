@@ -39,7 +39,8 @@ subprocess environment entirely — it is not merged with `process.env` ». La c
 2. **Environnement du SDK** : fonction pure exportée de `src/main/io/env.ts`,
    `buildSdkEnv(base: NodeJS.ProcessEnv, claudeConfigDir: string):
    Record<string, string | undefined> | undefined`. Vide → `undefined`. Rempli →
-   copie de `base`, `CLAUDE_CONFIG_DIR` = `expandHome(claudeConfigDir)`, et
+   copie de `base`, `CLAUDE_CONFIG_DIR` = `claudeConfigDir` tel que reçu (déjà
+   absolu : `~` est développé par `loadEngineConfig` et `applyConfig`), et
    suppression de `ANTHROPIC_API_KEY`, `ANTHROPIC_AUTH_TOKEN`,
    `CLAUDE_CODE_OAUTH_TOKEN`. Ne modifie jamais `base`.
 3. **Transmission** (`src/main/services/llm.service.ts`) : `RunSkillArgs` et
@@ -80,7 +81,7 @@ subprocess environment entirely — it is not merged with `process.env` ». La c
    claudeConfigDir, claudeBin)`. Dossier vide ou erreur sans motif d'auth →
    `error` inchangé. Motif d'auth (insensible à la casse : `not logged in`,
    `log in`, `login`, `authenticat`, `unauthorized`, `401`, `oauth`) → `error`
-   suivi d'une ligne « Compte Claude non connecté dans <dossier absolu> : lance
+   suivi d'une ligne (`<dossier absolu>` est la valeur des deps, déjà développée) « Compte Claude non connecté dans <dossier absolu> : lance
    `CLAUDE_CONFIG_DIR=<dossier absolu> <claudeBin> auth login` ». Appliquée aux
    chemins d'échec de `runSkill` (exception et `result` non-succès) et de `runRaw`.
    `runRaw` et `runSkill` reçoivent déjà `pathToClaudeCodeExecutable` : c'est le
@@ -100,7 +101,7 @@ Constat demandé par le brief : aucune lecture de `~/.claude/projects` dans
 | Comportement | Couche | Cas |
 |---|---|---|
 | Priorité `BREVES_CLAUDE_CONFIG_DIR` > `config.json` > `''` (C4) | `env.ts` — `resolveSetting` (calcul pur) | env posé et fichier posé → env ; fichier seul → fichier ; aucun → `''` |
-| `~` développé pour les trois sources | `env.ts` — `expandHome` (calcul pur) | `~` ; `~/x` ; chemin absolu inchangé ; `''` inchangé |
+| `~` développé aux deux points d'entrée (`loadEngineConfig`, `applyConfig`) | `env.ts` — `expandHome` (calcul pur) + câblage | `expandHome` : `~` ; `~/x` ; chemin absolu inchangé ; `''` inchangé. Un cas `~/…` par point d'entrée : `loadEngineConfig` et `applyConfig` |
 | Vide → pas d'env (C1) | `env.ts` — `buildSdkEnv` | `''` → `undefined` |
 | Rempli → copie + `CLAUDE_CONFIG_DIR` absolu, sans les 3 variables d'auth (C2) | `env.ts` — `buildSdkEnv` | base avec `PATH` et les 3 variables → `PATH` gardé, 3 absentes, `CLAUDE_CONFIG_DIR` absolu |
 | `process.env`/`base` jamais modifié (C3) | `env.ts` — `buildSdkEnv` | `base` identique après appel |
@@ -136,3 +137,7 @@ spec sur le code livré.
 3. **Table des preuves** : les lignes `~` et ordre de priorité prouvent `expandHome` et
    `resolveSetting`, où le comportement vit ; la ligne `applyConfig` couvre chemin
    absolu, `''` et clé absente ; la validité optionnelle se prouve sur `pathSettingValid`.
+
+2026-12-16 : **Décisions 1, 2, 9** : `~` n'est développé qu'aux deux points d'entrée de
+la valeur dans les deps du moteur (`loadEngineConfig`, `applyConfig`). `buildSdkEnv` et
+`withLoginHint` reçoivent un chemin déjà absolu et ne développent plus rien.
