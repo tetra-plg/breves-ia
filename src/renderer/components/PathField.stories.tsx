@@ -19,3 +19,6 @@ export const Invalide: StoryObj<typeof PathField> = {
 export const Verrouille: StoryObj<typeof PathField> = {
   args: { label: 'Repo SOUL / agents (dossier)', value: '/env/locked', valid: true, locked: true },
 };
+export const Optionnel: StoryObj<typeof PathField> = {
+  args: { label: 'Dossier de configuration Claude (optionnel)', value: '~/.claude-breves', valid: true, onClear: () => {} },
+};

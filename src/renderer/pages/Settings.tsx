@@ -7,10 +7,11 @@ import { Text } from '@renderer/components/ui/Text';
 import { PathField } from '@renderer/components/PathField';
 
 type Kind = 'directory' | 'file';
-const FIELDS: { key: SettingKey; label: string; kind: Kind }[] = [
+const FIELDS: { key: SettingKey; label: string; kind: Kind; optional?: boolean }[] = [
   { key: 'bbDir', label: 'BoilingBrain (dossier)', kind: 'directory' },
   { key: 'repoDir', label: 'Repo Brèves', kind: 'directory' },
   { key: 'claudeBin', label: 'Binaire claude (fichier)', kind: 'file' },
+  { key: 'claudeConfigDir', label: 'Dossier de configuration Claude (optionnel)', kind: 'directory', optional: true },
 ];
 
 export function Settings() {
@@ -35,14 +36,14 @@ export function Settings() {
     };
   }, []);
 
-  async function setValue(key: SettingKey, kind: Kind, value: string): Promise<void> {
-    const valid = await window.api.validatePath(value, kind);
+  async function setValue(key: SettingKey, kind: Kind, value: string, optional = false): Promise<void> {
+    const valid = await window.api.validatePath(value, kind, optional);
     setState((prev) => (prev ? { ...prev, [key]: { ...prev[key], value, valid } } : prev));
   }
 
-  async function browse(key: SettingKey, kind: Kind): Promise<void> {
+  async function browse(key: SettingKey, kind: Kind, optional = false): Promise<void> {
     const picked = await window.api.pickPath(kind);
-    if (picked) await setValue(key, kind, picked);
+    if (picked) await setValue(key, kind, picked, optional);
   }
 
   async function save(): Promise<void> {
@@ -79,8 +80,9 @@ export function Settings() {
             value={state[f.key].value}
             valid={state[f.key].valid}
             locked={state[f.key].source === 'env'}
-            onChange={(v) => void setValue(f.key, f.kind, v)}
-            onBrowse={() => void browse(f.key, f.kind)}
+            onChange={(v) => void setValue(f.key, f.kind, v, f.optional)}
+            onBrowse={() => void browse(f.key, f.kind, f.optional)}
+            onClear={f.optional ? () => void setValue(f.key, f.kind, '', true) : undefined}
           />
         ))}
         <div>
