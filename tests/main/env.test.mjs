@@ -11,8 +11,9 @@ test('expandHome', () => {
   assert.equal(expandHome(''), '');
 });
 
-test('loadEngineConfig lit BREVES_CLAUDE_CONFIG_DIR', () => {
+test('loadEngineConfig lit BREVES_CLAUDE_CONFIG_DIR et développe ~', () => {
   assert.equal(loadEngineConfig({ BREVES_CLAUDE_CONFIG_DIR: '/cfg' }, {}).claudeConfigDir, '/cfg');
+  assert.equal(loadEngineConfig({ BREVES_CLAUDE_CONFIG_DIR: '~/f' }, {}).claudeConfigDir, join(homedir(), 'f'));
 });
 
 test('loadEngineConfig claudeConfigDir vaut vide par défaut', () => {

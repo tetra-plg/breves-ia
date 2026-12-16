@@ -2,7 +2,7 @@ import { test } from 'vitest';
 import assert from 'node:assert/strict';
 import { readFileSync, mkdirSync, writeFileSync, readdirSync } from 'node:fs';
 import { mkdtempSync } from 'node:fs';
-import { tmpdir } from 'node:os';
+import { tmpdir, homedir } from 'node:os';
 import { join } from 'node:path';
 import { dispatch, getDashboard, readEdition, getSoul, saveSoulSections, saveSoulEchantillons, archiveAndIngest, loadAgents, getAgents, saveAgent, applyConfig, getCommands, saveCommand } from '@main/engine';
 
@@ -367,6 +367,8 @@ test('applyConfig met à jour et efface claudeConfigDir', () => {
   const deps = { bbDir: '/old', repoDir: '/r', claudeBin: '/c' };
   applyConfig(deps, { claudeConfigDir: '/x' }, {});
   assert.equal(deps.claudeConfigDir, '/x');
+  applyConfig(deps, { claudeConfigDir: '~/x' }, {});
+  assert.equal(deps.claudeConfigDir, join(homedir(), 'x'));
   applyConfig(deps, { claudeConfigDir: '' }, {});
   assert.equal(deps.claudeConfigDir, '');
   applyConfig(deps, { claudeConfigDir: '/d' }, {});

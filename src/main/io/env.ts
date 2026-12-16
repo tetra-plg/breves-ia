@@ -49,7 +49,7 @@ export function buildSdkEnv(
   delete out.ANTHROPIC_API_KEY;
   delete out.ANTHROPIC_AUTH_TOKEN;
   delete out.CLAUDE_CODE_OAUTH_TOKEN;
-  out.CLAUDE_CONFIG_DIR = expandHome(claudeConfigDir);
+  out.CLAUDE_CONFIG_DIR = claudeConfigDir;
   return out;
 }
 

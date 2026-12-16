@@ -9,7 +9,7 @@ import { extractJsonBlock, parseSentinels } from '@domain/edition';
 import { activityFromMessage } from '@domain/agents';
 import type { TopicEvent } from '@domain/events';
 import type { ActivityEvent } from '@domain/events';
-import { buildSdkEnv, expandHome } from '@main/io/env';
+import { buildSdkEnv } from '@main/io/env';
 
 export interface SdkMessage {
   type: string;
@@ -93,7 +93,7 @@ export function withLoginHint(
   claudeBin: string | undefined,
 ): string {
   if (!claudeConfigDir || !AUTH_ERROR.test(error)) return error;
-  const dir = expandHome(claudeConfigDir);
+  const dir = claudeConfigDir;
   return `${error}\nCompte Claude non connecté dans ${dir} : lance \`CLAUDE_CONFIG_DIR=${dir} ${claudeBin || 'claude'} auth login\``;
 }
 
