@@ -16,7 +16,8 @@ const KINDS: Record<SettingKey, 'directory' | 'file'> = {
 const OPTIONAL: SettingKey[] = ['claudeConfigDir'];
 
 export function settingValid(key: SettingKey, value: string): boolean {
-  if (OPTIONAL.includes(key) && value === '') return true;
+  if (!OPTIONAL.includes(key)) return pathValid(value, KINDS[key]);
+  if (value === '') return true;
   return pathValid(expandHome(value), KINDS[key]);
 }
 
@@ -43,8 +44,9 @@ export function registerSettingsHandlers(
       kind?: 'directory' | 'file';
       optional?: boolean;
     };
-    if (optional && path === '') return true;
-    return pathValid(expandHome(path ?? ''), kind === 'file' ? 'file' : 'directory');
+    const p = path ?? '';
+    if (optional && p === '') return true;
+    return pathValid(optional ? expandHome(p) : p, kind === 'file' ? 'file' : 'directory');
   });
 
   ipc.handle(IPC.pickPath, (_e, kind: unknown) => sys.pickPath(kind === 'file' ? 'file' : 'directory'));

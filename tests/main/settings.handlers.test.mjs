@@ -67,6 +67,8 @@ test('settingValid: réglage optionnel vide valide, sinon dossier existant requi
   assert.equal(settingValid('claudeConfigDir', '/n/existe/pas'), false);
   assert.equal(settingValid('claudeConfigDir', f), false);
   assert.equal(settingValid('bbDir', ''), false);
+  assert.equal(settingValid('bbDir', '~'), false);
+  assert.equal(settingValid('claudeConfigDir', '~'), true);
 });
 
 test('saveSettings accepte claudeConfigDir vide', async () => {
@@ -101,4 +103,6 @@ test('validatePath honore optional', async () => {
   registerSettingsHandlers(ipc, baseDeps(), fakeSys, userData, {});
   assert.equal(await h['validate-path'](null, { path: '', kind: 'directory', optional: true }), true);
   assert.equal(await h['validate-path'](null, { path: '', kind: 'directory' }), false);
+  assert.equal(await h['validate-path'](null, { path: '~', kind: 'directory' }), false);
+  assert.equal(await h['validate-path'](null, { path: '~', kind: 'directory', optional: true }), true);
 });
