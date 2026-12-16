@@ -49,4 +49,6 @@ BoilingBrain, portabilité des chemins, régularité d'usage (`docs/project/visi
 
 | Itération | Nom | Brief | Critère de sortie |
 |---|---|---|---|
-| 1 | compte-claude | docs/briefs/iteration-1-compte-claude.md (à produire par le brainstormer) | à fixer au brief d'itération |
+
+Aucune itération prévue : l'itération 1 « compte-claude » a été livrée par le hotfix
+1.0.2 (v1.0.2) et retirée du registre (docs/ROADMAP.md, journal).

@@ -10,7 +10,6 @@ lit ni ne consomme un statut QA distinct.
 
 | Itération | Brief | Roadmap détaillée | Critère de sortie ⚓ | Statut ⚓ |
 |---|---|---|---|---|
-| 1 — compte-claude | docs/briefs/iteration-1-compte-claude.md (à produire par le brainstormer) | — | à fixer au brief d'itération | TODO |
 
 ## Hotfixes
 Une ligne par hotfix publié : la PR du hotfix l'écrit après sa création, pour que
@@ -28,3 +27,7 @@ notables vs brief, enseignements pour l'itération suivante.
   hors chaîne et sans branche d'intégration ; historique conservé tel quel). Itération 1
   enregistrée TODO : son brief sera écrit par le brainstormer, puis l'initializator
   (mode extension) l'ouvrira et la découpera.
+- 2026-12-16 — itération 1 « compte-claude » (TODO, jamais ouverte) retirée du registre :
+  son objet a été livré par le hotfix 1.0.2 (v1.0.2, PR #4, docs/hotfixes/compte-claude/).
+  Aucune itération en attente ; la prochaine, numérotée 1, sera enregistrée quand le
+  brainstormer en aura produit le brief.
