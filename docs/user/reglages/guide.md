@@ -4,7 +4,7 @@
 
 ## Présentation
 
-La vue **Réglages** est l'endroit où tu configures les trois chemins que l'app doit connaître pour fonctionner. Sans ces chemins valides, l'historique ne charge pas, l'archivage échoue et le pipeline ne peut pas démarrer.
+La vue **Réglages** est l'endroit où tu configures les trois chemins que l'app doit connaître pour fonctionner, auxquels s'ajoute un champ optionnel pour un autre compte Claude. Sans ces trois chemins valides, l'historique ne charge pas, l'archivage échoue et le pipeline ne peut pas démarrer.
 
 | Champ | Ce qu'il désigne |
 |-------|-----------------|
@@ -32,7 +32,7 @@ Si un chemin est défini via une variable d'environnement (priorité env), son c
 ### Comment l'utiliser
 
 1. Clique sur **Réglages** dans le bandeau de navigation.
-2. Les trois champs s'affichent avec leur valeur courante et un indicateur de validité (vert = chemin existant, rouge = chemin invalide ou absent).
+2. Les trois champs obligatoires et le champ optionnel s'affichent avec leur valeur courante et un indicateur de validité (vert = chemin existant, rouge = chemin invalide ou absent).
 3. Pour modifier un chemin, clique sur **Parcourir** à côté du champ. Le sélecteur natif macOS s'ouvre.
 4. Sélectionne le dossier ou le fichier.
 5. L'indicateur se met à jour en temps réel.
@@ -44,7 +44,7 @@ Les chemins sont appliqués immédiatement, sans redémarrage. Le tableau de bor
 
 ### Ce que tu verras
 
-- Trois **champs de chemin** avec indicateur de validité en temps réel.
+- Trois **champs de chemin** obligatoires, et un **champ optionnel** (Dossier de configuration Claude), avec indicateur de validité en temps réel.
 - Un **bouton Parcourir** par champ pour utiliser le sélecteur natif.
 - Un toast « Réglages enregistrés » en cas de succès.
 - Un toast « Échec : ... » si l'enregistrement a échoué.
@@ -89,7 +89,7 @@ Le dossier sélectionné n'existe pas ou est inaccessible. Vérifie les permissi
 ## En cas de problème
 
 **Toast « Échec : ... » à l'enregistrement.**
-Au moins un chemin n'est pas valide. Vérifie les trois indicateurs : tous doivent être verts avant d'enregistrer.
+Au moins un chemin n'est pas valide. Vérifie les indicateurs des trois chemins obligatoires : tous doivent être verts avant d'enregistrer. Le champ optionnel peut rester vide.
 
 **Le pipeline échoue avec une erreur liée au binaire `claude`.**
 Le champ `claudeBin` pointe vers un fichier qui n'existe pas ou qui n'est pas exécutable. Sélectionne à nouveau le bon binaire via **Parcourir**.

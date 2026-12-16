@@ -10,7 +10,8 @@
 
 Le module **reglages** expose à l'utilisateur (Pierre) les trois chemins d'intégration dont dépend
 l'ensemble de l'application : `bbDir` (dépôt BoilingBrain), `repoDir` (dépôt `.claude`) et
-`claudeBin` (binaire Claude Agent SDK). Il est accessible depuis le header de l'application
+`claudeBin` (binaire Claude Agent SDK). Il expose aussi un réglage optionnel, `claudeConfigDir`
+(dossier de configuration Claude, US-SET-06). Il est accessible depuis le header de l'application
 (vue `settings` — `src/domain/navigation.ts:1`).
 
 Sans une configuration valide de ces trois chemins, les modules
@@ -29,7 +30,7 @@ provenance (`env`, `file`, ou `default`), **pour** savoir si l'app est correctem
 si un chemin est verrouillé par une variable d'environnement.
 
 **Critères d'acceptance :**
-- La vue affiche trois champs (`PathField`) avec label, valeur, indicateur de validité (vert/rouge)
+- La vue affiche trois champs obligatoires et le champ optionnel `claudeConfigDir` (`PathField`, voir US-SET-06) avec label, valeur, indicateur de validité (vert/rouge)
   et source.
   _Trace : `src/renderer/pages/Settings.tsx:10-14,69-79`._
 - Si la source est `env`, le champ est en lecture seule (propriété `locked`) et un message
