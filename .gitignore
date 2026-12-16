@@ -151,3 +151,8 @@ storybook-static/
 
 # macOS
 .DS_Store
+
+# factory-chain
+.claude/worktrees/
+.factory-chain/sdd/
+.factory-chain/brainstorm/
