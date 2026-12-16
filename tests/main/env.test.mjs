@@ -11,9 +11,11 @@ test('expandHome', () => {
   assert.equal(expandHome(''), '');
 });
 
-test('loadEngineConfig claudeConfigDir : env > file > vide', () => {
-  assert.equal(loadEngineConfig({ BREVES_CLAUDE_CONFIG_DIR: '/e' }, { claudeConfigDir: '/f' }).claudeConfigDir, '/e');
-  assert.equal(loadEngineConfig({}, { claudeConfigDir: '~/f' }).claudeConfigDir, join(homedir(), 'f'));
+test('loadEngineConfig lit BREVES_CLAUDE_CONFIG_DIR', () => {
+  assert.equal(loadEngineConfig({ BREVES_CLAUDE_CONFIG_DIR: '/cfg' }, {}).claudeConfigDir, '/cfg');
+});
+
+test('loadEngineConfig claudeConfigDir vaut vide par défaut', () => {
   assert.equal(loadEngineConfig({}, {}).claudeConfigDir, '');
 });
 
@@ -24,9 +26,9 @@ test('buildSdkEnv vide → undefined', () => {
 test('buildSdkEnv rempli : copie, CLAUDE_CONFIG_DIR posé, identifiants retirés', () => {
   const base = { PATH: '/bin', ANTHROPIC_API_KEY: 'k', ANTHROPIC_AUTH_TOKEN: 't', CLAUDE_CODE_OAUTH_TOKEN: 'o' };
   const before = structuredClone(base);
-  const r = buildSdkEnv(base, '~/.claude-breves');
+  const r = buildSdkEnv(base, '/cfg');
   assert.equal(r.PATH, '/bin');
-  assert.equal(r.CLAUDE_CONFIG_DIR, join(homedir(), '.claude-breves'));
+  assert.equal(r.CLAUDE_CONFIG_DIR, '/cfg');
   assert.ok(!('ANTHROPIC_API_KEY' in r));
   assert.ok(!('ANTHROPIC_AUTH_TOKEN' in r));
   assert.ok(!('CLAUDE_CODE_OAUTH_TOKEN' in r));
