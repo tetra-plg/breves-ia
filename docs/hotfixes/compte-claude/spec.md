@@ -45,7 +45,7 @@ subprocess environment entirely — it is not merged with `process.env` ». La c
 3. **Transmission** (`src/main/services/llm.service.ts`) : `RunSkillArgs` et
    `RunRawArgs` gagnent `claudeConfigDir?: string`. `options.env =
    buildSdkEnv(process.env, claudeConfigDir)` seulement si le résultat est défini.
-4. **Moteur** (`src/main/engine.ts`) : `EngineDeps.claudeConfigDir: string`,
+4. **Moteur** (`src/main/engine.ts`) : `EngineDeps.claudeConfigDir?: string`,
    alimenté par `defaultDeps`. Les deux appels (`dispatch` → `runSkill`,
    `archiveAndIngest` → `runRaw`) passent `claudeConfigDir: deps.claudeConfigDir`.
    `applyConfig` : `patch.claudeConfigDir != null` → `deps.claudeConfigDir =
@@ -56,10 +56,13 @@ subprocess environment entirely — it is not merged with `process.env` ». La c
    `claudeConfigDir: eff.claudeConfigDir`.
 6. **Réglage optionnel** (`src/main/ipc/settings.handlers.ts`) : `KINDS` gagne
    `claudeConfigDir: 'directory'` et une table `OPTIONAL: SettingKey[] =
-   ['claudeConfigDir']`. Une fonction `settingValid(key, value)` décide : clé
-   optionnelle et valeur vide → valide ; sinon `pathValid(expandHome(value),
-   KINDS[key])`. `buildSettingsState`, `saveSettings` l'utilisent ;
-   `buildSettingsState` rend les quatre clés.
+   ['claudeConfigDir']`. La validité passe par une fonction pure
+   `pathSettingValid(value, kind, optional)` : optionnel et vide → valide ;
+   optionnel → `pathValid(expandHome(value), kind)` ; obligatoire →
+   `pathValid(value, kind)`, sans développement de `~` (le moteur ne développe
+   jamais `~` pour `bbDir`, `repoDir`, `claudeBin`). `settingValid(key, value)` et
+   l'IPC `validatePath` appellent tous deux `pathSettingValid`. `buildSettingsState`,
+   `saveSettings` passent par `settingValid` ; `buildSettingsState` rend les quatre clés.
    L'IPC `validatePath` accepte un champ optionnel `optional?: boolean` dans son
    payload (vide + optional → `true`) ; le preload et `window.api.validatePath`
    gagnent ce troisième paramètre optionnel.
@@ -96,16 +99,16 @@ Constat demandé par le brief : aucune lecture de `~/.claude/projects` dans
 
 | Comportement | Couche | Cas |
 |---|---|---|
-| Priorité `BREVES_CLAUDE_CONFIG_DIR` > `config.json` > `''` (C4) | `env.ts` — `loadEngineConfig` (calcul pur) | env posé et fichier posé → env ; fichier seul → fichier ; aucun → `''` |
+| Priorité `BREVES_CLAUDE_CONFIG_DIR` > `config.json` > `''` (C4) | `env.ts` — `resolveSetting` (calcul pur) | env posé et fichier posé → env ; fichier seul → fichier ; aucun → `''` |
 | `~` développé pour les trois sources | `env.ts` — `expandHome` (calcul pur) | `~` ; `~/x` ; chemin absolu inchangé ; `''` inchangé |
 | Vide → pas d'env (C1) | `env.ts` — `buildSdkEnv` | `''` → `undefined` |
 | Rempli → copie + `CLAUDE_CONFIG_DIR` absolu, sans les 3 variables d'auth (C2) | `env.ts` — `buildSdkEnv` | base avec `PATH` et les 3 variables → `PATH` gardé, 3 absentes, `CLAUDE_CONFIG_DIR` absolu |
 | `process.env`/`base` jamais modifié (C3) | `env.ts` — `buildSdkEnv` | `base` identique après appel |
 | `runSkill` et `runRaw` posent `options.env` seulement si rempli (C1, C2) | `llm.service` (câblage) | par fonction : rempli → `options.env.CLAUDE_CONFIG_DIR` présent ; vide → clé `env` absente |
 | Le moteur transmet `deps.claudeConfigDir` aux deux appels | `engine` (câblage) | `dispatch` et `archiveAndIngest` : argument reçu par les doubles |
-| `applyConfig` met à jour et efface | `engine` (transition d'état) | `'~/x'` → absolu ; `''` → `''` ; clé absente → inchangé |
+| `applyConfig` met à jour et efface | `engine` (transition d'état) | chemin absolu → posé ; `''` → efface ; clé absente → inchangé |
 | `config.json` lit et réécrit `claudeConfigDir`, vide compris (C5) | `config.ts` (I/O) | aller-retour avec `''` et avec un chemin |
-| Optionnel vide valide, non vide = dossier existant (C5, C6) | `settings.handlers` — `settingValid` | `''` → valide ; dossier existant → valide ; inexistant → invalide ; fichier → invalide |
+| Optionnel vide valide, non vide = dossier existant (C5, C6) | `settings.handlers` — `pathSettingValid` | `''` → valide ; dossier existant → valide ; inexistant → invalide ; fichier → invalide |
 | Enregistrement : vide accepté, non-dossier refusé (C5, C6) | `settings.handlers` — `saveSettings` (câblage) | `''` → `ok: true` et persistance ; inexistant → `ok: false` |
 | `getSettings` rend la 4e clé ; `validatePath` honore `optional` | `settings.handlers` (câblage) | état à 4 clés ; `{path:'', optional:true}` → `true` |
 | Message de connexion ajouté sur erreur d'auth (C7) | `withLoginHint` (calcul pur) | dossier vide → inchangé ; motif d'auth → message d'origine + commande ; autre erreur → inchangé |
@@ -118,3 +121,18 @@ Constat demandé par le brief : aucune lecture de `~/.claude/projects` dans
 Découpage des tâches et helpers de test partagés (fixture de `process.env`
 factice, doubles de `query`) ; emplacement exact de `withLoginHint` ; libellés
 d'interface autres que ceux fixés ci-dessus.
+
+## Amendements en cours de développement
+
+2026-12-16 : trois amendements faits pendant le build et la QA, pour aligner la
+spec sur le code livré.
+
+1. **Décision 4** : `EngineDeps.claudeConfigDir` est optionnel (`?: string`), et non
+   `string`. Les doubles de test existants n'ont pas la clé ; aucun comportement ne change.
+2. **Décision 6** : la validité passe par `pathSettingValid(value, kind, optional)`.
+   `~` n'est développé que pour le réglage optionnel. Le moteur ne développe pas `~`
+   pour `bbDir`, `repoDir`, `claudeBin` : un `~/x` aurait passé la validation puis
+   échoué à l'usage (décision T2 du buildlog).
+3. **Table des preuves** : les lignes `~` et ordre de priorité prouvent `expandHome` et
+   `resolveSetting`, où le comportement vit ; la ligne `applyConfig` couvre chemin
+   absolu, `''` et clé absente ; la validité optionnelle se prouve sur `pathSettingValid`.

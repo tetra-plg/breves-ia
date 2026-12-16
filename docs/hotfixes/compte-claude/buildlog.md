@@ -28,3 +28,4 @@ Exécution en série : `vagues.sh` rend « mode : série (plan sans déclaration
 - Constat demandé par le brief : `grep -rn projects src/main` → aucune occurrence ; rien dans l'app ne lit `~/.claude/projects`.
 - Motif d'auth de `withLoginHint` volontairement large ; il ne s'applique que si le réglage est rempli.
 - Registre en double (itération 1 « compte-claude » au statut TODO) : caduc après ce hotfix ; son retrait revient à l'initializator.
+- Spec amendée en QA (2026-12-16) : décisions 4 et 6 et table des preuves alignées sur le code livré (voir § Amendements de la spec).
