@@ -11,6 +11,7 @@ La vue **Réglages** est l'endroit où tu configures les trois chemins que l'app
 | `bbDir` | Ton dossier BoilingBrain (le wiki local) |
 | `repoDir` | Le dossier du repo Brèves IA (là où vivent la SOUL, les agents et les commandes) |
 | `claudeBin` | Le chemin vers le binaire `claude` sur ta machine |
+| `claudeConfigDir` (optionnel) | Le dossier d'un autre compte Claude ; vide = le compte de ton Mac (voir plus bas) |
 
 ---
 
@@ -52,6 +53,23 @@ Les chemins sont appliqués immédiatement, sans redémarrage. Le tableau de bor
 ### Conseil
 
 Utilise le bouton **Parcourir** plutôt que de saisir le chemin à la main. L'indicateur te confirme immédiatement que le chemin est valide avant d'enregistrer.
+
+### Utiliser un autre compte Claude
+
+Par défaut, Brèves IA utilise le compte Claude de ton Mac. Le champ optionnel **Dossier de configuration Claude** permet de faire tourner l'app sur un autre compte, sans toucher au compte de ton terminal ni de tes autres sessions Claude Code. Vide, rien ne change.
+
+1. Crée le dossier du second compte : `mkdir -p ~/.claude-breves`
+2. Connecte-toi une fois, hors de l'app : `CLAUDE_CONFIG_DIR=~/.claude-breves claude auth login`. Le navigateur s'ouvre sur le second compte.
+3. Vérifie la connexion : `CLAUDE_CONFIG_DIR=~/.claude-breves claude auth status` affiche `loggedIn: true` et l'e-mail du second compte.
+4. Vérifie que le compte du Mac n'a pas changé : `claude auth status`, sans la variable.
+5. Dans l'app, **Réglages** : choisis `~/.claude-breves` avec **Parcourir**, enregistre, puis lance une édition. Pour revenir au compte du Mac, vide le champ avec **Vider**, enregistre et relance.
+
+Quelques points à connaître :
+- Le dossier doit exister : sinon l'enregistrement est refusé.
+- L'app ne stocke aucun token ni mot de passe. La connexion reste dans ce dossier.
+- Si une édition échoue avec une erreur d'authentification, le message indique la commande à lancer : `CLAUDE_CONFIG_DIR=<dossier> <claude> auth login`.
+- Si la variable d'environnement `BREVES_CLAUDE_CONFIG_DIR` est posée sur ta machine, le champ est verrouillé et ne peut pas être vidé depuis l'app. Pour revenir au compte du Mac, retire la variable.
+- Les sessions de ce compte sont enregistrées dans `<dossier>/projects`, et non dans `~/.claude/projects`.
 
 ---
 
