@@ -7,7 +7,7 @@ import type { Command, CommandEdits } from '@domain/commands';
 export type ApiResult<T = unknown> = { ok: true; value: T } | { ok: false; error: string };
 export type SaveResult = { ok: boolean; error?: string };
 
-export type SettingKey = 'bbDir' | 'repoDir' | 'claudeBin';
+export type SettingKey = 'bbDir' | 'repoDir' | 'claudeBin' | 'claudeConfigDir';
 export type SettingSource = 'env' | 'file' | 'default';
 export interface SettingField { value: string; source: SettingSource; valid: boolean }
 export type SettingsState = Record<SettingKey, SettingField>;
@@ -31,7 +31,7 @@ export interface Api {
   openExternal(url: string): Promise<void>;
   hideWindow(): Promise<void>;
   getSettings(): Promise<SettingsState>;
-  validatePath(path: string, kind: 'directory' | 'file'): Promise<boolean>;
+  validatePath(path: string, kind: 'directory' | 'file', optional?: boolean): Promise<boolean>;
   pickPath(kind: 'directory' | 'file'): Promise<string | null>;
   saveSettings(patch: SettingsPatch): Promise<SaveResult>;
   quitApp(): Promise<void>;

@@ -13,9 +13,10 @@ export interface PathFieldProps {
   locked?: boolean;
   onChange: (value: string) => void;
   onBrowse: () => void;
+  onClear?: () => void;
 }
 
-export function PathField({ label, value, valid, locked = false, onChange, onBrowse }: PathFieldProps) {
+export function PathField({ label, value, valid, locked = false, onChange, onBrowse, onClear }: PathFieldProps) {
   return (
     <div className={s.root}>
       <Eyebrow style={{ margin: 0 }}>{label}</Eyebrow>
@@ -25,6 +26,11 @@ export function PathField({ label, value, valid, locked = false, onChange, onBro
         <Button variant="ghost" disabled={locked} onClick={onBrowse}>
           Parcourir…
         </Button>
+        {onClear && value !== '' && !locked && (
+          <Button variant="ghost" onClick={onClear}>
+            Vider
+          </Button>
+        )}
       </div>
       {locked && (
         <Text tone="faint" as="div" style={{ fontSize: 11 }}>

@@ -2,7 +2,7 @@ import { test } from 'vitest';
 import assert from 'node:assert/strict';
 import { readFileSync, mkdirSync, writeFileSync, readdirSync } from 'node:fs';
 import { mkdtempSync } from 'node:fs';
-import { tmpdir } from 'node:os';
+import { tmpdir, homedir } from 'node:os';
 import { join } from 'node:path';
 import { dispatch, getDashboard, readEdition, getSoul, saveSoulSections, saveSoulEchantillons, archiveAndIngest, loadAgents, getAgents, saveAgent, applyConfig, getCommands, saveCommand } from '@main/engine';
 
@@ -361,4 +361,37 @@ test('applyConfig mute les champs fournis et recompute wikiMcp depuis bbDir', ()
   assert.equal(deps.claudeBin, '/newclaude');
   assert.equal(deps.repoDir, '/r'); // non fourni → inchangé
   assert.equal(deps.wikiMcp.args[0], '/new/scripts/mcp/mcp-wiki.py');
+});
+
+test('applyConfig met à jour et efface claudeConfigDir', () => {
+  const deps = { bbDir: '/old', repoDir: '/r', claudeBin: '/c' };
+  applyConfig(deps, { claudeConfigDir: '/x' }, {});
+  assert.equal(deps.claudeConfigDir, '/x');
+  applyConfig(deps, { claudeConfigDir: '~/x' }, {});
+  assert.equal(deps.claudeConfigDir, join(homedir(), 'x'));
+  applyConfig(deps, { claudeConfigDir: '' }, {});
+  assert.equal(deps.claudeConfigDir, '');
+  applyConfig(deps, { claudeConfigDir: '/d' }, {});
+  applyConfig(deps, { bbDir: '/n' }, {});
+  assert.equal(deps.claudeConfigDir, '/d'); // non fourni → inchangé
+});
+
+// Deps minimales avec un dossier de config Claude réglé.
+const cfgDeps = (extra) => ({ repoDir: '/repo', bbDir: '/bb', claudeConfigDir: '/d', readdir: () => [], ...extra });
+
+test('dispatch transmet claudeConfigDir à runSkill', async () => {
+  let seen = null;
+  const deps = cfgDeps({ runSkill: async (a) => { seen = a; return { ok: true, value: { topics: [] } }; } });
+  await dispatch({ skill: 'breves-verify', inputs: { sujets: 'x' }, onEvent: () => {} }, deps);
+  assert.equal(seen.claudeConfigDir, '/d');
+});
+
+test('archiveAndIngest transmet claudeConfigDir à runRaw', async () => {
+  let seen = null;
+  const deps = cfgDeps({
+    runSkill: async () => ({ ok: true, value: { archiveSteps: [], newsletterText: 'x', soulVersion: 'v2' } }),
+    runRaw: async (a) => { seen = a; return { ok: true, text: 'ingéré' }; },
+  });
+  await archiveAndIngest({ teamsText: 't', topics: [], sources: [], onEvent: () => {} }, deps);
+  assert.equal(seen.claudeConfigDir, '/d');
 });

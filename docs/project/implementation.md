@@ -96,7 +96,7 @@ Surface typée dans `src/shared/types/api.ts:17-38` (interface `Api`).
 | `openExternal` | `open-external` | `url: string` (filtré `^https?://`) | `void` | `system.handlers.ts:16` |
 | `hideWindow` | `hide-window` | — | `void` | `system.handlers.ts:19` |
 | `getSettings` | `get-settings` | — | `SettingsState` | `settings.handlers.ts:30` |
-| `validatePath` | `validate-path` | `{ path: string, kind: 'directory'\|'file' }` | `boolean` | `settings.handlers.ts:32` |
+| `validatePath` | `validate-path` | `{ path: string, kind: 'directory'\|'file', optional?: boolean }` | `boolean` | `settings.handlers.ts:32` |
 | `pickPath` | `pick-path` | `kind: 'directory'\|'file'` | `string \| null` | `settings.handlers.ts:37` |
 | `saveSettings` | `save-settings` | `Partial<Record<SettingKey, string>>` | `SaveResult` | `settings.handlers.ts:39` |
 | `quitApp` | `quit-app` | — | `void` | `settings.handlers.ts:57` |
@@ -204,11 +204,14 @@ Types qui transitent par l'IPC (pas des entités persistées en base).
 
 ```typescript
 // src/shared/types/api.ts:10-14
-type SettingKey   = 'bbDir' | 'repoDir' | 'claudeBin'
+type SettingKey   = 'bbDir' | 'repoDir' | 'claudeBin' | 'claudeConfigDir'  // claudeConfigDir : optionnel, défaut '', env BREVES_CLAUDE_CONFIG_DIR
 type SettingSource = 'env' | 'file' | 'default'
 interface SettingField  { value: string; source: SettingSource; valid: boolean }
 type SettingsState = Record<SettingKey, SettingField>
 type SettingsPatch = Partial<Record<SettingKey, string>>
+
+// Api.validatePath(path: string, kind: 'directory' | 'file', optional?: boolean): Promise<boolean>
+// src/shared/types/api.ts:34 ; relayé par src/preload/index.ts:28
 
 // src/main/engine.ts:184-191
 interface AgentEdits {
@@ -387,6 +390,7 @@ Appliqué dans `saveAgent` (`:198`) et `saveCommand` (`:243`).
 - **CLI `npm run breves`** : outil de dev secondaire (`scripts/breves-cli.ts`) ; force
   `repoDir = cwd` et reconstruit `bbDir`/`wikiMcp` indépendamment de `config.json`.
   Voir GAP-11.
+- **Environnement du SDK** : le SDK remplace l'environnement du sous-processus quand `options.env` est passé. `runSkill` et `runRaw` ne le posent que si `claudeConfigDir` est non vide (`llm.service.ts`, `buildSdkEnv` dans `io/env.ts`) ; la copie de `process.env` y est complète.
 - **Fenêtre fixe** 400×760 px (`src/config/constants.ts:1-3`).
 - **Signature macOS ad-hoc** : hardened-runtime désactivé (`forge.config.ts:24`). Quarantaine
   à retirer avant le 1er lancement (`scripts/install-local.sh:51-53`). Voir `memory/macos-signing-quarantine.md`.

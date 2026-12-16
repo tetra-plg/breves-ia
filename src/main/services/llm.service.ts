@@ -9,6 +9,7 @@ import { extractJsonBlock, parseSentinels } from '@domain/edition';
 import { activityFromMessage } from '@domain/agents';
 import type { TopicEvent } from '@domain/events';
 import type { ActivityEvent } from '@domain/events';
+import { buildSdkEnv } from '@main/io/env';
 
 export interface SdkMessage {
   type: string;
@@ -82,11 +83,26 @@ function textOf(message: SdkMessage): string {
   return typeof content === 'string' ? content : '';
 }
 
+const AUTH_ERROR = /not logged in|log in|login|authenticat|unauthorized|\b401\b|oauth/i;
+
+// Ajoute la commande de connexion au message quand l'échec ressemble à un défaut
+// d'authentification et qu'un dossier de config Claude est réglé.
+export function withLoginHint(
+  error: string,
+  claudeConfigDir: string | undefined,
+  claudeBin: string | undefined,
+): string {
+  if (!claudeConfigDir || !AUTH_ERROR.test(error)) return error;
+  const dir = claudeConfigDir;
+  return `${error}\nCompte Claude non connecté dans ${dir} : lance \`CLAUDE_CONFIG_DIR=${dir} ${claudeBin || 'claude'} auth login\``;
+}
+
 export interface RunSkillArgs {
   skill: string;
   inputs: unknown;
   bbDir: string;
   pathToClaudeCodeExecutable?: string;
+  claudeConfigDir?: string;
   onEvent?: (ev: StreamEvent) => void;
   query?: QueryFn;
   mcpServers?: Record<string, unknown>;
@@ -98,6 +114,7 @@ export async function runSkill({
   inputs,
   bbDir,
   pathToClaudeCodeExecutable,
+  claudeConfigDir,
   onEvent = () => {},
   query,
   mcpServers,
@@ -126,6 +143,9 @@ export async function runSkill({
   if (pathToClaudeCodeExecutable) options.pathToClaudeCodeExecutable = pathToClaudeCodeExecutable;
   if (mcpServers) options.mcpServers = mcpServers;
   if (agents) options.agents = agents;
+  // `env` remplace l'environnement du sous-processus : on ne le pose que si réglé.
+  const env = buildSdkEnv(process.env, claudeConfigDir ?? '');
+  if (env) options.env = env;
   try {
     for await (const m of q({ prompt, options })) {
       if (m.type === 'assistant') {
@@ -138,9 +158,19 @@ export async function runSkill({
       }
     }
   } catch (e) {
-    return { ok: false, error: (e as Error).message, claudeResult: resultMessage };
+    return {
+      ok: false,
+      error: withLoginHint((e as Error).message, claudeConfigDir, pathToClaudeCodeExecutable),
+      claudeResult: resultMessage,
+    };
   }
-  if (!sdkOk) return { ok: false, error: finalText || 'échec du skill', claudeResult: resultMessage };
+  if (!sdkOk) {
+    return {
+      ok: false,
+      error: withLoginHint(finalText || 'échec du skill', claudeConfigDir, pathToClaudeCodeExecutable),
+      claudeResult: resultMessage,
+    };
+  }
 
   let parsed: unknown;
   try {
@@ -163,6 +193,7 @@ export interface RunRawArgs {
   prompt: string;
   cwd: string;
   pathToClaudeCodeExecutable?: string;
+  claudeConfigDir?: string;
   onEvent?: (ev: StreamEvent) => void;
   query?: QueryFn;
   mcpServers?: Record<string, unknown>;
@@ -173,6 +204,7 @@ export async function runRaw({
   prompt,
   cwd,
   pathToClaudeCodeExecutable,
+  claudeConfigDir,
   onEvent = () => {},
   query,
   mcpServers,
@@ -187,6 +219,8 @@ export async function runRaw({
   if (pathToClaudeCodeExecutable) options.pathToClaudeCodeExecutable = pathToClaudeCodeExecutable;
   if (mcpServers) options.mcpServers = mcpServers;
   if (agents) options.agents = agents;
+  const env = buildSdkEnv(process.env, claudeConfigDir ?? '');
+  if (env) options.env = env;
   let text = '';
   let ok = false;
   try {
@@ -199,7 +233,7 @@ export async function runRaw({
       }
     }
   } catch (e) {
-    return { ok: false, text: (e as Error).message };
+    return { ok: false, text: withLoginHint((e as Error).message, claudeConfigDir, pathToClaudeCodeExecutable) };
   }
-  return { ok, text };
+  return { ok, text: ok ? text : withLoginHint(text, claudeConfigDir, pathToClaudeCodeExecutable) };
 }

@@ -6,9 +6,10 @@ export interface UserConfig {
   bbDir?: string;
   repoDir?: string;
   claudeBin?: string;
+  claudeConfigDir?: string;
 }
 
-const KEYS = ['bbDir', 'repoDir', 'claudeBin'] as const;
+const KEYS = ['bbDir', 'repoDir', 'claudeBin', 'claudeConfigDir'] as const;
 
 export function configPath(userDataDir: string): string {
   return join(userDataDir, 'config.json');

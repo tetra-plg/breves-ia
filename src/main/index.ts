@@ -67,7 +67,7 @@ app.whenReady().then(() => {
   if (Object.keys(userConfig).length === 0) {
     // 1er lancement : initialiser config.json avec les valeurs effectives par défaut
     const eff = loadEngineConfig(process.env, {});
-    userConfig = { bbDir: eff.bbDir, repoDir: eff.repoDir, claudeBin: eff.claudeBin };
+    userConfig = { bbDir: eff.bbDir, repoDir: eff.repoDir, claudeBin: eff.claudeBin, claudeConfigDir: eff.claudeConfigDir };
     writeUserConfig(userDataDir, userConfig);
   }
   const deps = defaultDeps(process.env, userConfig);
