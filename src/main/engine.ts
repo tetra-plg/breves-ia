@@ -8,7 +8,7 @@ import type { SoulSummary } from '@main/io/soul.io';
 import { listEditions as realListEditions } from '@main/io/editions.io';
 import type { EditionSummary } from '@main/io/editions.io';
 export type { EditionSummary };
-import { loadEngineConfig, buildWikiMcp } from '@main/io/env';
+import { loadEngineConfig, buildWikiMcp, expandHome } from '@main/io/env';
 import type { WikiMcp } from '@main/io/env';
 import type { UserConfig } from '@main/io/config';
 import {
@@ -29,6 +29,7 @@ export interface EngineDeps {
   bbDir: string;
   repoDir: string;
   claudeBin: string;
+  claudeConfigDir?: string;
   wikiMcp?: WikiMcp;
   runSkill: typeof realRunSkill;
   runRaw: typeof realRunRaw;
@@ -43,11 +44,12 @@ export interface EngineDeps {
 }
 
 export function defaultDeps(env: NodeJS.ProcessEnv = process.env, userConfig: UserConfig = {}): EngineDeps {
-  const { bbDir, repoDir, claudeBin, wikiMcp } = loadEngineConfig(env, userConfig);
+  const { bbDir, repoDir, claudeBin, claudeConfigDir, wikiMcp } = loadEngineConfig(env, userConfig);
   return {
     bbDir,
     repoDir,
     claudeBin,
+    claudeConfigDir,
     wikiMcp,
     runSkill: realRunSkill,
     runRaw: realRunRaw,
@@ -64,6 +66,7 @@ export function applyConfig(deps: EngineDeps, patch: UserConfig, env: NodeJS.Pro
   if (patch.bbDir != null) deps.bbDir = patch.bbDir;
   if (patch.repoDir != null) deps.repoDir = patch.repoDir;
   if (patch.claudeBin != null) deps.claudeBin = patch.claudeBin;
+  if (patch.claudeConfigDir != null) deps.claudeConfigDir = expandHome(patch.claudeConfigDir);
   deps.wikiMcp = buildWikiMcp(env, deps.bbDir);
 }
 
@@ -164,6 +167,7 @@ export async function dispatch({ skill, inputs, onEvent }: DispatchArgs, deps: E
     inputs: finalInputs,
     bbDir: deps.repoDir,
     pathToClaudeCodeExecutable: deps.claudeBin,
+    claudeConfigDir: deps.claudeConfigDir,
     mcpServers: deps.wikiMcp ? { 'boiling-brain-wiki': deps.wikiMcp } : undefined,
     agents: Object.keys(defs).length ? defs : undefined,
     onEvent,
@@ -306,6 +310,7 @@ export async function archiveAndIngest(
     prompt: '/ingest',
     cwd: deps.bbDir,
     pathToClaudeCodeExecutable: deps.claudeBin,
+    claudeConfigDir: deps.claudeConfigDir,
     mcpServers: deps.wikiMcp ? { 'boiling-brain-wiki': deps.wikiMcp } : undefined,
     onEvent,
   });
