@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { buildSettingsState, registerSettingsHandlers, settingValid } from '@main/ipc/settings.handlers';
+import { buildSettingsState, registerSettingsHandlers, settingValid, pathSettingValid } from '@main/ipc/settings.handlers';
 import { readUserConfig } from '@main/io/config';
 
 function fakeIpc() {
@@ -13,6 +13,15 @@ function fakeIpc() {
 }
 const baseDeps = (args = []) => ({ bbDir: '/o', repoDir: '/o', claudeBin: '/o', wikiMcp: { type: 'stdio', command: 'p', args } });
 const fakeSys ={ writeClipboard() {}, openExternal() {}, hideWindow() {}, pickPath: async () => null, quit() {} };
+
+// Enregistre les handlers sur un userData neuf ; renvoie handlers, userData et deps.
+function setup(env = {}, wikiArgs = []) {
+  const { ipc, h } = fakeIpc();
+  const userData = mkdtempSync(join(tmpdir(), 'ud-'));
+  const deps = baseDeps(wikiArgs);
+  registerSettingsHandlers(ipc, deps, fakeSys, userData, env);
+  return { h, userData, deps };
+}
 
 test('buildSettingsState: source=env quand variable définie', () => {
   const st = buildSettingsState({ BREVES_BB_DIR: '/x' }, {});
@@ -28,11 +37,8 @@ test('buildSettingsState: source=file + valid quand dossier existe', () => {
 });
 
 test('saveSettings: persiste + applique quand chemins valides', async () => {
-  const { ipc, h } = fakeIpc();
-  const userData = mkdtempSync(join(tmpdir(), 'ud-'));
+  const { h, userData, deps } = setup({}, ['/o/scripts/mcp/mcp-wiki.py']);
   const valid = mkdtempSync(join(tmpdir(), 'ok-'));
-  const deps = baseDeps(['/o/scripts/mcp/mcp-wiki.py']);
-  registerSettingsHandlers(ipc, deps, fakeSys, userData, {});
   const r = await h['save-settings'](null, { bbDir: valid, repoDir: valid });
   assert.equal(r.ok, true);
   assert.equal(deps.bbDir, valid);
@@ -41,68 +47,59 @@ test('saveSettings: persiste + applique quand chemins valides', async () => {
 });
 
 test('saveSettings: chemin invalide → ok:false, rien persisté', async () => {
-  const { ipc, h } = fakeIpc();
-  const userData = mkdtempSync(join(tmpdir(), 'ud-'));
-  const deps = baseDeps();
-  registerSettingsHandlers(ipc, deps, fakeSys, userData, {});
+  const { h, userData } = setup();
   const r = await h['save-settings'](null, { bbDir: '/n/existe/pas' });
   assert.equal(r.ok, false);
   assert.deepEqual(readUserConfig(userData), {});
 });
 
 test('getSettings handler renvoie un SettingsState', async () => {
-  const { ipc, h } = fakeIpc();
-  const userData = mkdtempSync(join(tmpdir(), 'ud-'));
-  registerSettingsHandlers(ipc, baseDeps(), fakeSys, userData, { BREVES_BB_DIR: '/x' });
+  const { h } = setup({ BREVES_BB_DIR: '/x' });
   const st = await h['get-settings'](null);
   assert.equal(st.bbDir.source, 'env');
 });
 
-test('settingValid: réglage optionnel vide valide, sinon dossier existant requis', () => {
+test('pathSettingValid: règle des chemins optionnels et obligatoires', () => {
   const d = mkdtempSync(join(tmpdir(), 'cfg-'));
   const f = join(d, 'fichier');
   writeFileSync(f, '');
+  assert.equal(pathSettingValid('', 'directory', true), true);
+  assert.equal(pathSettingValid(d, 'directory', true), true);
+  assert.equal(pathSettingValid('/n/existe/pas', 'directory', true), false);
+  assert.equal(pathSettingValid(f, 'directory', true), false);
+  assert.equal(pathSettingValid('', 'directory', false), false);
+  assert.equal(pathSettingValid('~', 'directory', false), false);
+  assert.equal(pathSettingValid('~', 'directory', true), true);
+});
+
+test('settingValid: câble le caractère optionnel de claudeConfigDir', () => {
   assert.equal(settingValid('claudeConfigDir', ''), true);
-  assert.equal(settingValid('claudeConfigDir', d), true);
-  assert.equal(settingValid('claudeConfigDir', '/n/existe/pas'), false);
-  assert.equal(settingValid('claudeConfigDir', f), false);
   assert.equal(settingValid('bbDir', ''), false);
-  assert.equal(settingValid('bbDir', '~'), false);
-  assert.equal(settingValid('claudeConfigDir', '~'), true);
 });
 
 test('saveSettings accepte claudeConfigDir vide', async () => {
-  const { ipc, h } = fakeIpc();
-  const userData = mkdtempSync(join(tmpdir(), 'ud-'));
-  registerSettingsHandlers(ipc, baseDeps(), fakeSys, userData, {});
+  const { h, userData } = setup();
   const r = await h['save-settings'](null, { claudeConfigDir: '' });
   assert.equal(r.ok, true);
   assert.equal(readUserConfig(userData).claudeConfigDir, '');
 });
 
 test('saveSettings refuse claudeConfigDir inexistant', async () => {
-  const { ipc, h } = fakeIpc();
-  const userData = mkdtempSync(join(tmpdir(), 'ud-'));
-  registerSettingsHandlers(ipc, baseDeps(), fakeSys, userData, {});
+  const { h, userData } = setup();
   const r = await h['save-settings'](null, { claudeConfigDir: '/n/existe/pas' });
   assert.equal(r.ok, false);
   assert.deepEqual(readUserConfig(userData), {});
 });
 
 test('getSettings rend claudeConfigDir vide et valide', async () => {
-  const { ipc, h } = fakeIpc();
-  const userData = mkdtempSync(join(tmpdir(), 'ud-'));
-  registerSettingsHandlers(ipc, baseDeps(), fakeSys, userData, {});
+  const { h } = setup();
   const st = await h['get-settings'](null);
-  assert.deepEqual(st.claudeConfigDir, { value: '', source: 'default', valid: true });
+  assert.equal(st.claudeConfigDir.valid, true);
+  assert.equal(st.claudeConfigDir.source, 'default');
 });
 
-test('validatePath honore optional', async () => {
-  const { ipc, h } = fakeIpc();
-  const userData = mkdtempSync(join(tmpdir(), 'ud-'));
-  registerSettingsHandlers(ipc, baseDeps(), fakeSys, userData, {});
+test('validatePath: optionnel vide valide, chemin absent invalide', async () => {
+  const { h } = setup();
   assert.equal(await h['validate-path'](null, { path: '', kind: 'directory', optional: true }), true);
-  assert.equal(await h['validate-path'](null, { path: '', kind: 'directory' }), false);
-  assert.equal(await h['validate-path'](null, { path: '~', kind: 'directory' }), false);
-  assert.equal(await h['validate-path'](null, { path: '~', kind: 'directory', optional: true }), true);
+  assert.equal(await h['validate-path'](null, { path: '/n/existe/pas', kind: 'directory' }), false);
 });

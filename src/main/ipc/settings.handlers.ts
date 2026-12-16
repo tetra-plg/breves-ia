@@ -15,10 +15,15 @@ const KINDS: Record<SettingKey, 'directory' | 'file'> = {
 
 const OPTIONAL: SettingKey[] = ['claudeConfigDir'];
 
+// Règle unique de validité d'un chemin de réglage : un réglage optionnel peut être
+// vide et accepte `~` ; un réglage obligatoire doit pointer un chemin existant.
+export function pathSettingValid(value: string, kind: 'directory' | 'file', optional: boolean): boolean {
+  if (optional && value === '') return true;
+  return pathValid(optional ? expandHome(value) : value, kind);
+}
+
 export function settingValid(key: SettingKey, value: string): boolean {
-  if (!OPTIONAL.includes(key)) return pathValid(value, KINDS[key]);
-  if (value === '') return true;
-  return pathValid(expandHome(value), KINDS[key]);
+  return pathSettingValid(value, KINDS[key], OPTIONAL.includes(key));
 }
 
 export function buildSettingsState(env: NodeJS.ProcessEnv, userConfig: UserConfig): SettingsState {
@@ -44,9 +49,7 @@ export function registerSettingsHandlers(
       kind?: 'directory' | 'file';
       optional?: boolean;
     };
-    const p = path ?? '';
-    if (optional && p === '') return true;
-    return pathValid(optional ? expandHome(p) : p, kind === 'file' ? 'file' : 'directory');
+    return pathSettingValid(path ?? '', kind === 'file' ? 'file' : 'directory', optional === true);
   });
 
   ipc.handle(IPC.pickPath, (_e, kind: unknown) => sys.pickPath(kind === 'file' ? 'file' : 'directory'));
