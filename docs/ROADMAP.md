@@ -18,6 +18,7 @@ la ligne voyage dans son squash.
 
 | Version | Brief | PR | Date |
 |---|---|---|---|
+| 1.0.2 | docs/briefs/hotfix-1.0.2-compte-claude.md | #4 | 2026-12-16 |
 
 ## Journal
 Une entrée par itération terminée ⚓ : date, verdict du critère de sortie, écarts
