@@ -1,4 +1,5 @@
 import { readFileSync } from 'node:fs';
+import { homedir } from 'node:os';
 import { join } from 'node:path';
 import type { UserConfig } from '@main/io/config';
 import type { SettingKey } from '@shared/types/api';
@@ -14,6 +15,7 @@ export interface EngineConfig {
   bbDir: string;
   repoDir: string;
   claudeBin: string;
+  claudeConfigDir: string;
   wikiMcp: WikiMcp;
 }
 
@@ -21,13 +23,35 @@ export const DEFAULTS: Record<SettingKey, string> = {
   bbDir: '/Users/pleguern/Workspace/BoilingBrain',
   repoDir: '/Users/pleguern/Workspace/breves-ia',
   claudeBin: '/Users/pleguern/.local/bin/claude',
+  claudeConfigDir: '',
 };
 
 export const ENV_KEYS: Record<SettingKey, string> = {
   bbDir: 'BREVES_BB_DIR',
   repoDir: 'BREVES_REPO_DIR',
   claudeBin: 'BREVES_CLAUDE_BIN',
+  claudeConfigDir: 'BREVES_CLAUDE_CONFIG_DIR',
 };
+
+export function expandHome(p: string): string {
+  if (p === '~') return homedir();
+  if (p.startsWith('~/')) return join(homedir(), p.slice(2));
+  return p;
+}
+
+// Le SDK REMPLACE l'environnement du sous-processus quand `env` est fourni : on part donc d'une copie complète.
+export function buildSdkEnv(
+  base: NodeJS.ProcessEnv,
+  claudeConfigDir: string,
+): Record<string, string | undefined> | undefined {
+  if (!claudeConfigDir) return undefined;
+  const out: Record<string, string | undefined> = { ...base };
+  delete out.ANTHROPIC_API_KEY;
+  delete out.ANTHROPIC_AUTH_TOKEN;
+  delete out.CLAUDE_CODE_OAUTH_TOKEN;
+  out.CLAUDE_CONFIG_DIR = expandHome(claudeConfigDir);
+  return out;
+}
 
 export function resolveSetting(
   key: SettingKey,
@@ -53,7 +77,8 @@ export function loadEngineConfig(env: NodeJS.ProcessEnv = process.env, userConfi
   const bbDir = resolveSetting('bbDir', env, userConfig).value;
   const repoDir = resolveSetting('repoDir', env, userConfig).value;
   const claudeBin = resolveSetting('claudeBin', env, userConfig).value;
-  return { bbDir, repoDir, claudeBin, wikiMcp: buildWikiMcp(env, bbDir) };
+  const claudeConfigDir = expandHome(resolveSetting('claudeConfigDir', env, userConfig).value);
+  return { bbDir, repoDir, claudeBin, claudeConfigDir, wikiMcp: buildWikiMcp(env, bbDir) };
 }
 
 // Chargeur .env minimal (sans dépendance). Format : KEY=valeur ; # et lignes vides ignorés ; guillemets optionnels.

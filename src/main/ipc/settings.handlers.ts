@@ -10,6 +10,7 @@ const KINDS: Record<SettingKey, 'directory' | 'file'> = {
   bbDir: 'directory',
   repoDir: 'directory',
   claudeBin: 'file',
+  claudeConfigDir: 'directory',
 };
 
 export function buildSettingsState(env: NodeJS.ProcessEnv, userConfig: UserConfig): SettingsState {
@@ -17,7 +18,7 @@ export function buildSettingsState(env: NodeJS.ProcessEnv, userConfig: UserConfi
     const { value, source } = resolveSetting(key, env, userConfig);
     return { value, source, valid: pathValid(value, KINDS[key]) };
   };
-  return { bbDir: mk('bbDir'), repoDir: mk('repoDir'), claudeBin: mk('claudeBin') };
+  return { bbDir: mk('bbDir'), repoDir: mk('repoDir'), claudeBin: mk('claudeBin'), claudeConfigDir: mk('claudeConfigDir') };
 }
 
 export function registerSettingsHandlers(

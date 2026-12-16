@@ -1,6 +1,37 @@
 import { test } from 'vitest';
 import assert from 'node:assert/strict';
-import { loadEngineConfig, parseEnv, loadEnvFile, resolveSetting, buildWikiMcp } from '@main/io/env';
+import { homedir } from 'node:os';
+import { join } from 'node:path';
+import { loadEngineConfig, parseEnv, loadEnvFile, resolveSetting, buildWikiMcp, expandHome, buildSdkEnv } from '@main/io/env';
+
+test('expandHome', () => {
+  assert.equal(expandHome('~'), homedir());
+  assert.equal(expandHome('~/x'), join(homedir(), 'x'));
+  assert.equal(expandHome('/abs'), '/abs');
+  assert.equal(expandHome(''), '');
+});
+
+test('loadEngineConfig claudeConfigDir : env > file > vide', () => {
+  assert.equal(loadEngineConfig({ BREVES_CLAUDE_CONFIG_DIR: '/e' }, { claudeConfigDir: '/f' }).claudeConfigDir, '/e');
+  assert.equal(loadEngineConfig({}, { claudeConfigDir: '~/f' }).claudeConfigDir, join(homedir(), 'f'));
+  assert.equal(loadEngineConfig({}, {}).claudeConfigDir, '');
+});
+
+test('buildSdkEnv vide → undefined', () => {
+  assert.equal(buildSdkEnv({ PATH: '/bin' }, ''), undefined);
+});
+
+test('buildSdkEnv rempli : copie, CLAUDE_CONFIG_DIR posé, identifiants retirés', () => {
+  const base = { PATH: '/bin', ANTHROPIC_API_KEY: 'k', ANTHROPIC_AUTH_TOKEN: 't', CLAUDE_CODE_OAUTH_TOKEN: 'o' };
+  const before = structuredClone(base);
+  const r = buildSdkEnv(base, '~/.claude-breves');
+  assert.equal(r.PATH, '/bin');
+  assert.equal(r.CLAUDE_CONFIG_DIR, join(homedir(), '.claude-breves'));
+  assert.ok(!('ANTHROPIC_API_KEY' in r));
+  assert.ok(!('ANTHROPIC_AUTH_TOKEN' in r));
+  assert.ok(!('CLAUDE_CODE_OAUTH_TOKEN' in r));
+  assert.deepEqual(base, before);
+});
 
 test('bbDir par défaut', () => {
   assert.equal(loadEngineConfig({}).bbDir, '/Users/pleguern/Workspace/BoilingBrain');

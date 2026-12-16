@@ -17,6 +17,14 @@ test('writeUserConfig puis readUserConfig : round-trip', () => {
   assert.deepEqual(readUserConfig(d), { bbDir: '/a', repoDir: '/b', claudeBin: '/c' });
 });
 
+test('round-trip claudeConfigDir vide et rempli', () => {
+  const d = mkdtempSync(join(tmpdir(), 'cfg-'));
+  writeUserConfig(d, { claudeConfigDir: '' });
+  assert.deepEqual(readUserConfig(d), { claudeConfigDir: '' });
+  writeUserConfig(d, { claudeConfigDir: '/x' });
+  assert.equal(readUserConfig(d).claudeConfigDir, '/x');
+});
+
 test('readUserConfig: JSON cassé → {}', () => {
   const d = mkdtempSync(join(tmpdir(), 'cfg-'));
   writeFileSync(join(d, 'config.json'), '{pas du json');
